@@ -1,0 +1,20 @@
+node_modules/
+.DS_Store
+
+# React Native / Android build output
+android/.gradle/
+android/build/
+android/app/build/
+android/local.properties
+android/app/debug.keystore
+
+# iOS generated files
+ios/Pods/
+ios/build/
+ios/DerivedData/
+ios/.xcode.env.local
+
+# Local tooling
+*.log
+.eslintcache
+coverage/
