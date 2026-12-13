@@ -1,4 +1,20 @@
 {
-  "name": "Passport",
-  "displayName": "Passport"
+  "expo": {
+    "name": "Passport",
+    "slug": "passport",
+    "scheme": "passport",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "userInterfaceStyle": "automatic",
+    "newArchEnabled": true,
+    "ios": {
+      "bundleIdentifier": "com.passport.app"
+    },
+    "android": {
+      "package": "com.passport.app"
+    },
+    "plugins": [
+      "expo-secure-store"
+    ]
+  }
 }

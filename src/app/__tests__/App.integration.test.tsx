@@ -137,7 +137,7 @@ async function handle(input: Request): Promise<Response> {
 const storage = () =>
   globalThis as unknown as {
     __asyncStorage: Record<string, string>;
-    __keychain: false | { username: string; password: string };
+    __secureStore: Record<string, string>;
   };
 
 let initialUrl: string | null = null;
@@ -167,7 +167,7 @@ async function signIn() {
 
 beforeEach(() => {
   storage().__asyncStorage = {};
-  storage().__keychain = false;
+  storage().__secureStore = {};
   server.meStatus = 200;
   server.refreshStatus = 200;
   server.countriesFailuresLeft = 0;
@@ -226,9 +226,10 @@ describe('authentication', () => {
     await fireEvent.press(screen.getByTestId('login-submit'));
     expect(await screen.findByText('Where to next, Emily?')).toBeTruthy();
 
-    // Token is in the Keychain and nowhere in AsyncStorage.
-    const keychain = storage().__keychain;
-    expect(keychain && JSON.parse(keychain.password).accessToken).toBe(
+    // The session is in secure storage and nowhere in AsyncStorage.
+    const storedSession =
+      storage().__secureStore['com.passport.app.session'];
+    expect(storedSession && JSON.parse(storedSession).accessToken).toBe(
       'access-1',
     );
     expect(JSON.stringify(storage().__asyncStorage)).not.toContain('access-1');
@@ -263,7 +264,7 @@ describe('authentication', () => {
     expect(server.requests).toContain('POST https://dummyjson.com/users/add');
   });
 
-  it('signs out, clearing the Keychain and returning to login', async () => {
+  it('signs out, clearing secure storage and returning to login', async () => {
     jest.spyOn(Alert, 'alert').mockImplementation((_t, _m, buttons) => {
       buttons?.find(b => b.style === 'destructive')?.onPress?.();
     });
@@ -275,7 +276,7 @@ describe('authentication', () => {
     await fireEvent.press(screen.getByTestId('logout'));
 
     expect(await screen.findByText('Welcome back')).toBeTruthy();
-    expect(storage().__keychain).toBe(false);
+    expect(storage().__secureStore['com.passport.app.session']).toBeUndefined();
   });
 });
 
@@ -334,10 +335,10 @@ describe('home, details and favourites', () => {
     await fireEvent.press(screen.getByTestId('details-share'));
     expect(share).toHaveBeenCalledTimes(1);
     expect(JSON.stringify(share.mock.calls[0][0])).toContain(
-      'passport://country/LK',
+      'exp://127.0.0.1:8081/--/country/LK',
     );
 
-    // Restart: new store, same disk + Keychain.
+    // Restart: new store, same disk and secure storage.
     await screen.unmount();
     await launchApp();
     expect(await screen.findByText('Where to next, Emily?')).toBeTruthy();
@@ -431,8 +432,9 @@ describe('session restore and theme', () => {
     await launchApp();
     await screen.findByText('Where to next, Emily?');
     await waitFor(() => {
-      const keychain = storage().__keychain;
-      expect(keychain && JSON.parse(keychain.password).accessToken).toBe(
+      const storedSession =
+        storage().__secureStore['com.passport.app.session'];
+      expect(storedSession && JSON.parse(storedSession).accessToken).toBe(
         'access-2',
       );
     });
@@ -447,7 +449,7 @@ describe('session restore and theme', () => {
     server.refreshStatus = 401;
     await launchApp();
     expect(await screen.findByText('Welcome back')).toBeTruthy();
-    expect(storage().__keychain).toBe(false);
+    expect(storage().__secureStore['com.passport.app.session']).toBeUndefined();
   });
 
   it('remembers the dark mode choice after a restart', async () => {

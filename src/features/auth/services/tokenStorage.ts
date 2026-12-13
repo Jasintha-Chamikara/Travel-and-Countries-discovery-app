@@ -1,30 +1,25 @@
-import * as Keychain from 'react-native-keychain';
+import * as SecureStore from 'expo-secure-store';
 import type { StoredSession } from '../types';
 
 /**
- * Secure session storage backed by the iOS Keychain / Android Keystore.
- * The tokens (and the cached profile) are stored as one encrypted entry.
+ * Secure session storage backed by iOS Keychain / Android Keystore.
+ * The tokens and cached profile are stored as one encrypted entry.
  */
-const SERVICE = 'com.passport.app.session';
+const SESSION_KEY = 'com.passport.app.session';
 
 export async function saveSession(session: StoredSession): Promise<void> {
-  await Keychain.setGenericPassword(
-    session.user.username,
-    JSON.stringify(session),
-    {
-      service: SERVICE,
-      accessible: Keychain.ACCESSIBLE.WHEN_UNLOCKED_THIS_DEVICE_ONLY,
-    },
-  );
+  await SecureStore.setItemAsync(SESSION_KEY, JSON.stringify(session), {
+    keychainAccessible: SecureStore.WHEN_UNLOCKED_THIS_DEVICE_ONLY,
+  });
 }
 
 export async function loadSession(): Promise<StoredSession | null> {
   try {
-    const credentials = await Keychain.getGenericPassword({ service: SERVICE });
-    if (!credentials) {
+    const stored = await SecureStore.getItemAsync(SESSION_KEY);
+    if (!stored) {
       return null;
     }
-    const parsed = JSON.parse(credentials.password) as StoredSession;
+    const parsed = JSON.parse(stored) as StoredSession;
     return parsed.accessToken && parsed.user ? parsed : null;
   } catch {
     return null;
@@ -32,5 +27,5 @@ export async function loadSession(): Promise<StoredSession | null> {
 }
 
 export async function clearSession(): Promise<void> {
-  await Keychain.resetGenericPassword({ service: SERVICE });
+  await SecureStore.deleteItemAsync(SESSION_KEY);
 }

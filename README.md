@@ -1,7 +1,7 @@
 # Passport: explore countries, build a travel wishlist
 
 IN3210 Mobile Applications Development, Assignment 2.
-A React Native (CLI) discovery app: sign in, browse every country in the world, open a country's
+An Expo and React Native discovery app: sign in, browse every country in the world, open a country's
 details, save favourites, and share a country with a link that opens straight onto its page.
 
 | Index | Domain (last digit **8**) | Twist (second-last digit **3**) | Bonus |
@@ -19,7 +19,7 @@ details, save favourites, and share a country with a link that opens straight on
 - **Authentication**: login and registration with react-hook-form + Zod validation. Login uses
   DummyJSON `POST /auth/login`. Registration calls `POST /users/add`, which DummyJSON simulates,
   then returns to Login. Tokens live in the **iOS Keychain / Android Keystore** via
-  `react-native-keychain`, and logout wipes them. On launch the saved session is restored and checked
+  Expo SecureStore, and logout wipes them. On launch the saved session is restored and checked
   with `GET /auth/me`. An expired token is refreshed once with `POST /auth/refresh`.
 - **Navigation**: a separate auth stack (Login, Register) and app tabs (Explore, Favourites,
   Profile). The Explore and Favourites tabs each have their own stack that leads to Details. All
@@ -31,10 +31,10 @@ details, save favourites, and share a country with a link that opens straight on
   regions…), and has a favourite toggle and a share button.
 - **Favourites**: add or remove from the list cards or from Details. Favourites persist in
   AsyncStorage across restarts and show as a badge on the tab.
-- **Twist: Share & deep link**: Share opens the native share sheet with
-  `passport://country/<code>`. Opening that link launches the app directly on that country's
-  details screen, whether the app was closed or already running. If the user is signed out, the
-  link opens right after they sign in.
+- **Twist: Share & deep link**: Share opens the native share sheet with a link to
+  `country/<code>`. In Expo Go, Expo Linking generates a temporary `exp://` link; in an installed
+  app build, it uses `passport://country/<code>`. Opening a link launches the app directly on that
+  country's details screen. If the user is signed out, the link opens right after they sign in.
 - **Bonus: Dark mode**: a toggle on the Profile tab. The choice is saved and restored on launch.
   The default follows the system setting.
 
@@ -43,31 +43,23 @@ screen to fill it in.
 
 ## Setup
 
-Prerequisites: Node 22.11+, JDK 17–21, Android Studio (SDK + an emulator), and for iOS, Xcode +
-CocoaPods. See the official [environment setup guide](https://reactnative.dev/docs/set-up-your-environment).
+Prerequisites: Node 22.11+ and the **Expo Go** app on an Android or iOS phone. Android Studio and
+Xcode are not required to run the app in Expo Go.
 
 ```sh
 npm install
 
-# iOS only
-cd ios && bundle install && bundle exec pod install && cd ..
-
-npm start            # Metro bundler
-npm run android      # in a second terminal
-npm run ios
+npm start            # Start Expo and show a QR code
 ```
 
-### Trying the deep link
+Scan the QR code with Expo Go (Android) or the Camera app (iOS). Your phone and computer should be
+on the same network. Press `s` in the Expo terminal to switch to Expo Go if prompted.
 
-```sh
-# Android emulator / device
-adb shell am start -W -a android.intent.action.VIEW -d "passport://country/LK" com.passport.app
+### Trying the share link
 
-# iOS simulator
-xcrun simctl openurl booted "passport://country/LK"
-```
-
-Or press **Share** on a country, send the message to yourself, and tap the link.
+Press **Share** on a country and open the generated link on the device running Expo Go. Expo Go
+links are temporary and tied to the current development session. Installed builds use the stable
+`passport://country/<code>` scheme.
 
 ### Quality checks
 
@@ -86,7 +78,7 @@ src/
 ├── app/                 # App root, store, typed hooks, bootstrap, persistence listener
 ├── navigation/          # Root/auth navigator, tabs, stacks, typed params, linking config
 ├── features/
-│   ├── auth/            # authApi (RTK Query), authSlice (thunks), Keychain storage,
+│   ├── auth/            # authApi (RTK Query), authSlice (thunks), SecureStore,
 │   │                    #   Zod schemas, Login/Register screens, form components
 │   ├── countries/       # countriesApi (RTK Query, GraphQL), types, utils, card/search,
 │   │                    #   Countries (Home) + CountryDetails screens
@@ -110,7 +102,7 @@ The layers are kept apart:
 ### Data flow on launch
 
 1. `App` dispatches `bootstrapApp`, which reads the theme and favourites from AsyncStorage and the
-   session from the Keychain.
+   session from Expo SecureStore.
 2. While that runs, a splash screen shows. `NavigationContainer` mounts only once the auth status
    is known, so an incoming deep link resolves against the right navigator tree.
 3. If a session exists, `validateSession` calls `/auth/me` in the background (refreshing or
@@ -125,7 +117,7 @@ The layers are kept apart:
   for the loading, error and empty states, and `refetch` for retry and pull-to-refresh, with no
   hand-written reducers.
 - **Thunks** coordinate work that is more than one HTTP call: sign-in has to call the API, write
-  to the Keychain, then update state, and bootstrap reads three storage sources. Those steps
+  to SecureStore, then update state, and bootstrap reads three storage sources. Those steps
   belong in a thunk, not in a component.
 - **Slices** hold client state that isn't server data: the auth session, favourites and the theme
   preference.
@@ -144,20 +136,21 @@ The layers are kept apart:
    (`services/graphqlBaseQuery.ts`) that also turns GraphQL `errors` into normal RTK Query errors.
 
 2. **RTK Query for fetching, thunks for orchestration.** See the section above. Using both keeps
-   server-cache logic declarative while device side effects (the Keychain) stay explicit and
+   server-cache logic declarative while device side effects (SecureStore) stay explicit and
    testable.
 
-3. **The Keychain holds the whole session, as one entry.** The access token, the refresh token
-   and the cached profile are stored as a single encrypted Keychain/Keystore item
+3. **SecureStore holds the whole session, as one entry.** The access token, refresh token
+   and cached profile are stored as one encrypted Keychain/Keystore item
    (`WHEN_UNLOCKED_THIS_DEVICE_ONLY`). The user's name is then available immediately on restart,
    even offline, and nothing auth-related ever touches AsyncStorage.
 
-4. **How the deep link twist works.** `features/share/deepLink.ts` is the single definition of
-   the URL format (`passport://country/<ISO code>`). It builds the link for the share sheet and
-   validates incoming codes. `navigation/linking.ts` maps the same path onto
+4. **How the deep link twist works.** `features/share/deepLink.ts` defines the validated
+   `country/<ISO code>` path. Expo Linking creates a URL for the active runtime: Expo Go receives
+   a temporary `exp://` URL, while an installed build uses `passport://`. `navigation/linking.ts`
+   maps the path onto
    `Main > HomeTab > CountryDetails`, with `initialRouteName: 'Countries'` so Back works after a
-   cold start. The `passport` scheme is registered in `AndroidManifest.xml` (intent filter) and
-   `Info.plist` (`CFBundleURLTypes`). The root navigator uses
+   cold start. The `passport` scheme is declared in `app.json` for installed builds. The root
+   navigator uses
    `UNSTABLE_routeNamesChangeBehavior="lastUnhandled"`: a link opened while signed out is
    remembered and opened as soon as the user signs in. Invalid or unknown codes show a
    "Country not found" state instead of crashing.
@@ -175,7 +168,7 @@ The layers are kept apart:
 | Suite | What it covers |
 | --- | --- |
 | `auth/validation/__tests__/schemas.test.ts` | Login and register validation rules and messages |
-| `auth/__tests__/authSlice.test.ts` | Auth reducer transitions; the session is written to the Keychain and cleared on logout |
+| `auth/__tests__/authSlice.test.ts` | Auth reducer transitions; the session is written to SecureStore and cleared on logout |
 | `favourites/__tests__/favouritesSlice.test.ts` | Toggle/add/remove, no duplicates, hydration merge |
 | `share/__tests__/deepLink.test.ts` | Link building and parsing, invalid links rejected |
 | `navigation/__tests__/linking.test.ts` | `country/lk` resolves to the right nested route with typed params |
@@ -191,7 +184,7 @@ The layers are kept apart:
 | Navigation | `@react-navigation/native`, `native-stack`, `bottom-tabs` | `src/navigation` |
 | State + API | `@reduxjs/toolkit` (RTK Query), `react-redux` | `src/app`, `features/*/api`, `*Slice.ts` |
 | Forms | `react-hook-form`, `zod`, `@hookform/resolvers` | `features/auth` |
-| Secure storage | `react-native-keychain` | `features/auth/services/tokenStorage.ts` |
+| Secure storage | `expo-secure-store` | `features/auth/services/tokenStorage.ts` |
 | Persistence | `@react-native-async-storage/async-storage` | `services/storage.ts`, `app/persistence.ts` |
-| Icons | `@react-native-vector-icons/feather` | `components/Icon.tsx` (the only icon component) |
+| Icons | `@expo/vector-icons` (Feather) | `components/Icon.tsx` (the only icon component) |
 | Testing | Jest, Maestro | `src/**/__tests__`, `.maestro` |

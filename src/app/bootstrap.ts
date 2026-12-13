@@ -7,7 +7,7 @@ import { createAppAsyncThunk } from './createAppAsyncThunk';
 
 /**
  * Runs once on launch: restores theme + favourites from AsyncStorage and the
- * session from the Keychain, then validates the token in the background.
+ * session from secure device storage, then validates the token in the background.
  */
 export const bootstrapApp = createAppAsyncThunk<void>(
   'app/bootstrap',

@@ -12,7 +12,7 @@ export interface AuthTokens {
   refreshToken: string;
 }
 
-/** What is persisted in the Keychain / Keystore. */
+/** What is persisted in secure device storage. */
 export interface StoredSession extends AuthTokens {
   user: AuthUser;
 }

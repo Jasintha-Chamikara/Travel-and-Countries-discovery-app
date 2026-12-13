@@ -4,7 +4,7 @@
 // fakes. Their data lives on globalThis so tests can inspect it and so it
 // survives a simulated app restart (a fresh store reading the same "disk").
 globalThis.__asyncStorage = {};
-globalThis.__keychain = false;
+globalThis.__secureStore = {};
 
 jest.mock('@react-native-async-storage/async-storage', () => ({
   __esModule: true,
@@ -24,19 +24,23 @@ jest.mock('@react-native-async-storage/async-storage', () => ({
   },
 }));
 
-jest.mock('react-native-keychain', () => ({
-  ACCESSIBLE: {
-    WHEN_UNLOCKED_THIS_DEVICE_ONLY: 'AccessibleWhenUnlockedThisDeviceOnly',
-  },
-  setGenericPassword: jest.fn(async (username, password) => {
-    globalThis.__keychain = { username, password };
-    return { service: 'test' };
+jest.mock('expo-secure-store', () => ({
+  WHEN_UNLOCKED_THIS_DEVICE_ONLY: 'WHEN_UNLOCKED_THIS_DEVICE_ONLY',
+  setItemAsync: jest.fn(async (key, value) => {
+    globalThis.__secureStore[key] = value;
   }),
-  getGenericPassword: jest.fn(async () => globalThis.__keychain),
-  resetGenericPassword: jest.fn(async () => {
-    globalThis.__keychain = false;
-    return true;
+  getItemAsync: jest.fn(async key => globalThis.__secureStore[key] ?? null),
+  deleteItemAsync: jest.fn(async key => {
+    delete globalThis.__secureStore[key];
   }),
+}));
+
+jest.mock('expo-linking', () => ({
+  createURL: jest.fn(path => `exp://127.0.0.1:8081/--/${path.replace(/^\//, '')}`),
+}));
+
+jest.mock('@expo/vector-icons', () => ({
+  Feather: () => null,
 }));
 
 jest.mock(

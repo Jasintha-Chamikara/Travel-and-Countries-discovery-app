@@ -18,12 +18,16 @@ export const isValidCountryCode = (code: string): boolean =>
 export const normaliseCountryCode = (code: string): string =>
   code.trim().toUpperCase();
 
-export function buildCountryLink(code: string): string {
+export function buildCountryPath(code: string): string {
   const normalised = normaliseCountryCode(code);
   if (!isValidCountryCode(normalised)) {
     throw new Error(`Invalid country code: ${code}`);
   }
-  return `${LINK_PREFIX}${COUNTRY_PATH}/${normalised}`;
+  return `${COUNTRY_PATH}/${normalised}`;
+}
+
+export function buildCountryLink(code: string): string {
+  return `${LINK_PREFIX}${buildCountryPath(code)}`;
 }
 
 /** Returns the country code from a passport:// link, or null if it is not one. */
@@ -43,8 +47,8 @@ export function buildShareMessage(country: {
   name: string;
   emoji: string;
   code: string;
-}): string {
+}, url = buildCountryLink(country.code)): string {
   return `${country.emoji} Check out ${
     country.name
-  } on Passport!\n${buildCountryLink(country.code)}`;
+  } on Passport!\n${url}`;
 }

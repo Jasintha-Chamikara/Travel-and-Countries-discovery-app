@@ -1,4 +1,5 @@
 import type { LinkingOptions } from '@react-navigation/native';
+import * as Linking from 'expo-linking';
 import {
   COUNTRY_PATH,
   LINK_PREFIX,
@@ -15,7 +16,7 @@ import type { RootStackParamList } from './types';
  * after a cold start from a link.
  */
 export const linking: LinkingOptions<RootStackParamList> = {
-  prefixes: [LINK_PREFIX],
+  prefixes: [Linking.createURL('/'), LINK_PREFIX],
   config: {
     screens: {
       Login: 'login',

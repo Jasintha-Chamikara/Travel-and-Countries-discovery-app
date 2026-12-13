@@ -1,4 +1,4 @@
-import * as Keychain from 'react-native-keychain';
+import * as SecureStore from 'expo-secure-store';
 import reducer, {
   AuthState,
   restoreSession,
@@ -63,13 +63,13 @@ describe('auth reducer', () => {
 });
 
 describe('tokenStorage', () => {
-  it('stores the session in the Keychain, not AsyncStorage', async () => {
+  it('stores the session in secure storage, not AsyncStorage', async () => {
     await saveSession(session);
-    expect(Keychain.setGenericPassword).toHaveBeenCalledWith(
-      'emilys',
+    expect(SecureStore.setItemAsync).toHaveBeenCalledWith(
+      'com.passport.app.session',
       JSON.stringify(session),
       expect.objectContaining({
-        accessible: Keychain.ACCESSIBLE.WHEN_UNLOCKED_THIS_DEVICE_ONLY,
+        keychainAccessible: SecureStore.WHEN_UNLOCKED_THIS_DEVICE_ONLY,
       }),
     );
     await expect(loadSession()).resolves.toEqual(session);

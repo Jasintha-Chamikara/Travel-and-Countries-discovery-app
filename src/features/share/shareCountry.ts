@@ -1,5 +1,6 @@
 import { Platform, Share } from 'react-native';
-import { buildCountryLink, buildShareMessage } from './deepLink';
+import * as Linking from 'expo-linking';
+import { buildCountryPath, buildShareMessage } from './deepLink';
 
 export type ShareOutcome = 'shared' | 'dismissed';
 
@@ -9,8 +10,8 @@ export async function shareCountry(country: {
   name: string;
   emoji: string;
 }): Promise<ShareOutcome> {
-  const url = buildCountryLink(country.code);
-  const message = buildShareMessage(country);
+  const url = Linking.createURL(buildCountryPath(country.code));
+  const message = buildShareMessage(country, url);
   const result = await Share.share(
     // iOS shows `url` as a separate attachment, so the message omits nothing important.
     Platform.OS === 'ios' ? { message, url } : { message, title: country.name },

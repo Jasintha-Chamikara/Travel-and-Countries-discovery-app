@@ -33,4 +33,8 @@ describe('linking config', () => {
   it('uses the passport:// prefix', () => {
     expect(linking.prefixes).toContain('passport://');
   });
+
+  it('includes the active Expo Go URL prefix', () => {
+    expect(linking.prefixes).toContain('exp://127.0.0.1:8081/--/');
+  });
 });

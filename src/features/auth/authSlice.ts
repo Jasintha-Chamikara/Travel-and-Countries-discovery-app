@@ -48,7 +48,7 @@ const toSession = ({
   },
 });
 
-/** Logs in against DummyJSON and stores the session in the Keychain. */
+/** Logs in against DummyJSON and stores the session securely. */
 export const signIn = createAppAsyncThunk<StoredSession, LoginRequest>(
   'auth/signIn',
   async (credentials, { dispatch, rejectWithValue }) => {
@@ -77,7 +77,7 @@ export const restoreSession = createAppAsyncThunk<StoredSession | null>(
   async () => loadSession(),
 );
 
-/** Clears the Keychain entry and all cached authenticated data. */
+/** Clears the secure session and all cached authenticated data. */
 export const signOut = createAppAsyncThunk<void>(
   'auth/signOut',
   async (_, { dispatch }) => {
